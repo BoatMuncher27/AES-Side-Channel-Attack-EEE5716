@@ -75,18 +75,21 @@ def attack_full_key(traces, ct, model="hd", verbose=True):
     recovered = np.zeros(16, dtype=np.uint8)
     peak_corrs = np.zeros((16, 256), dtype=np.float64)
     corr_matrices = [None] * 16
+    
     for i in range(16):
         partner = ct[:, shiftrows_src(i)] if model == "hd" else None
         best, peaks, corr = attack_byte(traces, ct[:, i], model=model, ct_partner_byte=partner)
         recovered[i] = best
         peak_corrs[i] = peaks
         corr_matrices[i] = corr
+        
         if verbose:
             # Sort so we can report the gap between best and 2nd-best guess,
             # a quick signal of how confident this byte's recovery is.
             order = np.argsort(peaks)[::-1]
             print(f"  byte {i:2d}: best=0x{best:02x} (corr={peaks[best]:.3f}), "
                   f"runner-up=0x{order[1]:02x} (corr={peaks[order[1]]:.3f})")
+            
     return recovered, peak_corrs, corr_matrices
 
 
@@ -94,8 +97,10 @@ def run(folder, model="hd", n_traces=None, out_dir=None, verbose=True):
     traces, pt, ct, key_hex = load_key_folder(folder, n_traces=n_traces)
     n = traces.shape[0]
     traces = np.asarray(traces, dtype=np.float32)
+    
     if verbose:
         print(f"Attacking {folder} with {n} traces, model={model}")
+        
     t0 = time.time()
     recovered, peak_corrs, corr_matrices = attack_full_key(traces, ct, model=model, verbose=verbose)
     dt = time.time() - t0

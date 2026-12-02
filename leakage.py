@@ -92,23 +92,14 @@ def hyp_intermediate(ct_byte, all_guesses=True):
 
 
 def leakage_hw(ct_byte):
-    """Hamming-weight model. Returns (256, n_traces) leakage hypotheses."""
+    """Hamming-weight model. Returns (256, n_traces) leakage hypotheses"""
     v = hyp_intermediate(ct_byte)
     
     return HW[v].astype(np.float64)
 
 
 def leakage_hd(ct_byte, ct_partner_byte):
-    """Hamming-distance model.
-
-    ct_byte         : ciphertext[:, m] -- used, with each key guess, to form
-                       the hypothesis v = InvSBox(ct_byte XOR guess) = state9[src(m)]
-    ct_partner_byte : ciphertext[:, src(m)] -- the "new" register content
-                       that overwrote state9[src(m)] in register src(m).
-                       MUST be the ciphertext column at src(m), not at m
-                       (see the module docstring) -- cpa_attack.py supplies
-                       this correctly via shiftrows_src(m).
-    """
+    """Hamming-distance model"""
     v = hyp_intermediate(ct_byte)
     ct_partner_byte = ct_partner_byte.astype(np.uint8)
     
@@ -119,10 +110,7 @@ MODELS = {"hw": leakage_hw, "hd": leakage_hd}
 
 
 def leakage_hypotheses(ct_byte, model="hd", ct_partner_byte=None):
-    """Dispatch to the chosen model. model in {'hw', 'hd'}.
-
-    ct_partner_byte is required (and used) only for 'hd'; see leakage_hd.
-    """
+    """Dispatch to the chosen model. model in {'hw', 'hd'}"""
     if model == "hw":
         return leakage_hw(ct_byte)
     if model == "hd":

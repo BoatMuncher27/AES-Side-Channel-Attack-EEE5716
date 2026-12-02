@@ -43,6 +43,7 @@ import os
 import numpy as np
 
 from aes_tools import INV_SBOX, HW
+from leakage import shiftrows_src
 from cpa_attack import attack_byte
 from leakage import shiftrows_src
 from utils import list_key_folders, load_key_folder, true_round10_key
@@ -51,20 +52,29 @@ from utils import list_key_folders, load_key_folder, true_round10_key
 
 def labels_for_folder(folder, byte_index, n_traces=None):
     traces, pt, ct, key_hex = load_key_folder(folder, n_traces=n_traces)
+
     true_k10 = true_round10_key(key_hex)
+
     ct_byte = ct[:, byte_index].astype(np.uint8)
+    partner_byte = ct[:, shiftrows_src(byte_index)].astype(np.uint8)
+
     v = INV_SBOX[ct_byte ^ true_k10[byte_index]]
-    classes = HW[v].astype(int)
+
+    # Hamming distance leakage model
+    classes = HW[v ^ partner_byte].astype(int)
+
     return np.asarray(traces, dtype=np.float32), classes
 
 
 def build_profile_data(profile_folders, byte_index, n_traces_per_key=3000):
     """Concatenate (traces, class labels) across several known-key folders."""
     all_traces, all_classes = [], []
+    
     for folder in profile_folders:
         tr, cl = labels_for_folder(folder, byte_index, n_traces=n_traces_per_key)
         all_traces.append(tr)
         all_classes.append(cl)
+        
     return np.concatenate(all_traces, axis=0), np.concatenate(all_classes, axis=0)
 
 
@@ -131,16 +141,27 @@ def log_mvn_pdf_all_classes(X, means, inv_cov, logdet):
     return out
 
 
-def attack_byte_template(target_traces_poi, ct_byte, means, inv_cov, logdet):
-    """Template attack on one key byte. Returns (best_guess, total_ll_per_guess)."""
-    class_ll = log_mvn_pdf_all_classes(target_traces_poi, means, inv_cov, logdet)  # (9, n_traces)
+def attack_byte_template(target_traces_poi, ct_byte, ct_partner_byte, means, inv_cov, logdet):
+    class_ll = log_mvn_pdf_all_classes(target_traces_poi, means, inv_cov, logdet)
+
     ct_byte = ct_byte.astype(np.uint8)
+    ct_partner_byte = ct_partner_byte.astype(np.uint8)
+
     total_ll = np.zeros(256)
+
     for k in range(256):
         v = INV_SBOX[ct_byte ^ k]
-        pred_class = HW[v]
-        total_ll[k] = class_ll[pred_class, np.arange(len(ct_byte))].sum()
+
+        # Predict Hamming distance for this key guess
+        pred_class = HW[v ^ ct_partner_byte]
+
+        total_ll[k] = class_ll[
+            pred_class, 
+            np.arange(len(ct_byte))
+        ].sum()
+
     best = int(np.argmax(total_ll))
+
     return best, total_ll
 
 
@@ -155,8 +176,10 @@ def run_profiled_attack(data_root, target_key_hex, byte_indices=range(16),
 
     # Hard safety check: never let the attacked key's folder into profiling.
     profile_keys = [k for k in folders if k != target_key_hex]
+    
     if max_profile_keys:
         profile_keys = profile_keys[:max_profile_keys]
+        
     profile_folders = [folders[k] for k in profile_keys]
     assert target_folder not in profile_folders
 
@@ -165,12 +188,13 @@ def run_profiled_attack(data_root, target_key_hex, byte_indices=range(16),
     n_available = target_traces_full.shape[0]
     rng = np.random.default_rng(seed)
 
-    results = {N: {"template": {"rank": [], "success": []},
-                   "cpa": {"rank": [], "success": []}} for N in attack_n_list}
+    results = {N: {"template": {"rank": [], "success": []}, "cpa": {"rank": [], "success": []}} for N in attack_n_list}
 
     for byte_index in byte_indices:
+        
         if verbose:
             print(f"\n--- byte {byte_index} ---")
+            
         profile_traces, profile_classes = build_profile_data(profile_folders, byte_index, n_traces_per_key=profile_traces_per_key)
         pois = select_pois(profile_traces, profile_classes, n_pois=n_pois)
         means, inv_cov, logdet = fit_templates(profile_traces[:, pois], profile_classes)
@@ -182,14 +206,31 @@ def run_profiled_attack(data_root, target_key_hex, byte_indices=range(16),
                 traces = np.asarray(target_traces_full[idx], dtype=np.float32)
                 ct_byte = target_ct[idx, byte_index]
 
-                best_t, ll = attack_byte_template(traces[:, pois], ct_byte, means, inv_cov, logdet)
+                ct_partner_byte = target_ct[idx, shiftrows_src(byte_index)]
+
+                best_t, ll = attack_byte_template(
+                    traces[:, pois],
+                    ct_byte,
+                    ct_partner_byte,
+                    means,
+                    inv_cov,
+                    logdet
+                )
+                
                 order_t = np.argsort(ll)[::-1]
                 rank_t = int(np.where(order_t == true_k10[byte_index])[0][0])
                 results[N]["template"]["rank"].append(rank_t)
                 results[N]["template"]["success"].append(int(rank_t == 0))
 
-                cpa_partner = target_ct[idx, shiftrows_src(byte_index)] if cpa_model == "hd" else None
-                _, peaks, _ = attack_byte(traces, ct_byte, model=cpa_model, ct_partner_byte=cpa_partner)
+                cpa_partner = ct_partner_byte if cpa_model == "hd" else None
+
+                _, peaks, _ = attack_byte(
+                    traces,
+                    ct_byte,
+                    model=cpa_model,
+                    ct_partner_byte=cpa_partner
+                )
+                
                 order_c = np.argsort(peaks)[::-1]
                 rank_c = int(np.where(order_c == true_k10[byte_index])[0][0])
                 results[N]["cpa"]["rank"].append(rank_c)
