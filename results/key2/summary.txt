@@ -1,0 +1,7 @@
+folder=dpav2_npy/be5466cf34e90c6cc0ac29b7c97c50dd
+model=hd
+n_traces=20000
+true_key=be5466cf34e90c6cc0ac29b7c97c50dd
+recovered_master_key=be5466cf34e90c6cc0ac29b7c97c50dd
+bytes_correct=16/16
+full_key_match=True

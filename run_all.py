@@ -76,12 +76,38 @@ if __name__ == "__main__":
         
         import template_attack
         
-        #
-        # TODO: Once template_attack is implemented, call it here and save the results to out_dir
-        #
+        ## Run profiled template attack
         
-        #
-        # TODO: Plot the comparison of CPA and template attack results
-        #
+        key_hex = open(os.path.join(args.folder, "key.txt")).read().strip()
+        print("\n=== profiled template attack vs CPA ===")
+        
+        summary = template_attack.run_profiled_attack(
+            args.data_root, key_hex, attack_n_list=args.n_list[: max(1, len(args.n_list) - 2)],
+            repeats=args.repeats, cpa_model=args.model)
+        
+        # Write results of attack
+        t_csv = os.path.join(out_dir, "template_vs_cpa.csv")
+        with open(t_csv, "w", newline="") as f:
+            w = csvmod.DictWriter(f, fieldnames=list(summary[0].keys()))
+            w.writeheader()
+            w.writerows(summary)
+            
+        ## Plot the comparison of CPA and template attack results
+        
+        plot_results.plot_metric_vs_n(
+            t_csv, 
+            os.path.join(out_dir, "template_vs_cpa_success.png"),
+            ["template_success_rate", "cpa_success_rate"],
+            ["template attack", "CPA"], 
+            ylabel="success rate"
+        )
+        
+        plot_results.plot_metric_vs_n(
+            t_csv, 
+            os.path.join(out_dir, "template_vs_cpa_entropy.png"),
+            ["template_guessing_entropy", "cpa_guessing_entropy"],
+            ["template attack", "CPA"], 
+            ylabel="guessing entropy"
+        )
 
     print(f"\nAll outputs written to {out_dir}/")

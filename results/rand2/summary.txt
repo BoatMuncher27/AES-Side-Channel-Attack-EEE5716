@@ -1,0 +1,7 @@
+folder=dpav2_npy/24a19947b3916cf70801f2e2858efc16
+model=hd
+n_traces=20000
+true_key=24a19947b3916cf70801f2e2858efc16
+recovered_master_key=24a19947b3916cf70801f2e2858efc16
+bytes_correct=16/16
+full_key_match=True

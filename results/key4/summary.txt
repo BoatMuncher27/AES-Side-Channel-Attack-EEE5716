@@ -1,0 +1,7 @@
+folder=dpav2_npy/13198a2e03707344a4093822299f31d0
+model=hd
+n_traces=20000
+true_key=13198a2e03707344a4093822299f31d0
+recovered_master_key=13198a2e03707344a4093822299f31d0
+bytes_correct=16/16
+full_key_match=True
