@@ -1,5 +1,4 @@
 Project 5: Side-channel attacks on AES (DPA contest v2 traces)
-Read Section 5 of Project_Descriptions_F26.pdf first.
 
 Contents (provided)
   dpav2_download.py       downloads the DPA contest v2 public base (4 parts, about 3.7 GB) from the
